@@ -14,7 +14,6 @@ dist-ssr
 .firebase/
 firebase-browser.png
 firestore.indexes.remote-backup.json
-n
 
 # Editor directories and files
 .vscode/*
@@ -26,3 +25,11 @@ n
 *.njsproj
 *.sln
 *.sw?
+
+# Android
+android/.gradle/
+android/local.properties
+android/**/build/
+android/app/google-services.json
+*.apk
+*.aab
