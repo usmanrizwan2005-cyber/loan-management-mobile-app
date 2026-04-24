@@ -1,5 +1,8 @@
 package com.loanmanager.mobile
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +45,24 @@ fun LoanManagerApp() {
     var isLoadingLoans by remember { mutableStateOf(auth.currentUser != null) }
     var loanSyncError by remember { mutableStateOf<String?>(null) }
     val rootScreen = RootScreen.valueOf(rootScreenName)
+    val googleSignInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        coroutineScope.launch {
+            if (result.resultCode != Activity.RESULT_OK) {
+                authErrorMessage = "Google sign-in was cancelled."
+                isAuthBusy = false
+                return@launch
+            }
+
+            runCatching {
+                authClient.signInWithGoogleResult(result.data)
+            }.onFailure { error ->
+                authErrorMessage = error.message ?: "Google sign-in failed."
+            }
+            isAuthBusy = false
+        }
+    }
 
     DisposableEffect(auth) {
         val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
@@ -94,14 +115,12 @@ fun LoanManagerApp() {
             isBusy = isAuthBusy,
             errorMessage = authErrorMessage,
             onSignInClick = {
-                coroutineScope.launch {
-                    isAuthBusy = true
-                    authErrorMessage = null
-                    runCatching {
-                        authClient.signInWithGoogle()
-                    }.onFailure { error ->
-                        authErrorMessage = error.message ?: "Google sign-in failed."
-                    }
+                isAuthBusy = true
+                authErrorMessage = null
+                runCatching {
+                    googleSignInLauncher.launch(authClient.getGoogleSignInIntent())
+                }.onFailure { error ->
+                    authErrorMessage = error.message ?: "Could not open Google sign-in."
                     isAuthBusy = false
                 }
             },
@@ -127,6 +146,10 @@ fun LoanManagerApp() {
             loans = loans,
             isLoadingLoans = isLoadingLoans,
             loanSyncError = loanSyncError,
+            onCreateLoan = { draft ->
+                val userId = currentUser?.uid ?: error("You must be signed in to add a loan.")
+                loanRepository.addLoan(userId, draft)
+            },
             onSignOutClick = {
                 coroutineScope.launch {
                     isAuthBusy = true

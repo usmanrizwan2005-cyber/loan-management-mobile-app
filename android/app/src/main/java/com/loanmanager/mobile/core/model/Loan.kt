@@ -20,6 +20,16 @@ data class Loan(
     val extensionHistory: List<ExtensionEntry> = emptyList(),
 )
 
+data class NewLoanDraft(
+    val borrowerName: String,
+    val phone: String?,
+    val amount: Double,
+    val currency: String,
+    val takenAt: LocalDate,
+    val dueDate: LocalDate?,
+    val note: String?,
+)
+
 data class PaymentEntry(
     val id: String,
     val type: PaymentType,

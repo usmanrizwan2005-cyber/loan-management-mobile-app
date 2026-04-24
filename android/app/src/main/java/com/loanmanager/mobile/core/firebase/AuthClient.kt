@@ -1,13 +1,12 @@
 package com.loanmanager.mobile.core.firebase
 
 import android.content.Context
+import android.content.Intent
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
@@ -21,22 +20,26 @@ class AuthClient(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
 ) {
     private val credentialManager by lazy { CredentialManager.create(context) }
+    private val googleSignInClient by lazy {
+        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(context.getString(R.string.default_web_client_id))
+            .requestEmail()
+            .build()
 
-    suspend fun signInWithGoogle(): FirebaseUser {
-        val response = try {
-            requestCredential(filterByAuthorizedAccounts = true)
-        } catch (_: NoCredentialException) {
-            requestCredential(filterByAuthorizedAccounts = false)
-        }
+        GoogleSignIn.getClient(context, options)
+    }
 
-        val credential = response.credential
-        if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-            error("Unexpected credential type returned from Credential Manager.")
-        }
+    fun getGoogleSignInIntent(): Intent = googleSignInClient.signInIntent
 
-        val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-        val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
+    suspend fun signInWithGoogleResult(data: Intent?): FirebaseUser {
+        val account = GoogleSignIn.getSignedInAccountFromIntent(data)
+            .getResult(ApiException::class.java)
+        val idToken = account.idToken ?: error("Google sign-in did not return an ID token.")
+        return signInWithIdToken(idToken)
+    }
 
+    private suspend fun signInWithIdToken(idToken: String): FirebaseUser {
+        val firebaseCredential = GoogleAuthProvider.getCredential(idToken, null)
         return suspendCancellableCoroutine { continuation ->
             auth.signInWithCredential(firebaseCredential)
                 .addOnSuccessListener { result ->
@@ -56,21 +59,10 @@ class AuthClient(
     suspend fun signOut() {
         auth.signOut()
         runCatching {
+            googleSignInClient.signOut()
+        }
+        runCatching {
             credentialManager.clearCredentialState(ClearCredentialStateRequest())
         }
     }
-
-    private suspend fun requestCredential(filterByAuthorizedAccounts: Boolean) =
-        credentialManager.getCredential(
-            context = context,
-            request = GetCredentialRequest.Builder()
-                .addCredentialOption(
-                    GetGoogleIdOption.Builder()
-                        .setServerClientId(context.getString(R.string.default_web_client_id))
-                        .setFilterByAuthorizedAccounts(filterByAuthorizedAccounts)
-                        .setAutoSelectEnabled(false)
-                        .build(),
-                )
-                .build(),
-        )
 }

@@ -29,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.loanmanager.mobile.core.model.Loan
+import com.loanmanager.mobile.core.model.NewLoanDraft
+import com.loanmanager.mobile.feature.addloan.AddLoanScreen
 import com.loanmanager.mobile.feature.portfolio.PortfolioScreen
 import kotlinx.coroutines.launch
 
@@ -47,13 +49,47 @@ fun DashboardScreen(
     loans: List<Loan>,
     isLoadingLoans: Boolean,
     loanSyncError: String?,
+    onCreateLoan: suspend (NewLoanDraft) -> Unit,
     onSignOutClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedDestination by rememberSaveable { mutableStateOf(DashboardDestination.Portfolio.name) }
+    var isAddLoanOpen by rememberSaveable { mutableStateOf(false) }
+    var isSavingLoan by rememberSaveable { mutableStateOf(false) }
+    var addLoanError by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val currentDestination = DashboardDestination.valueOf(selectedDestination)
+
+    if (isAddLoanOpen) {
+        AddLoanScreen(
+            isSaving = isSavingLoan,
+            errorMessage = addLoanError,
+            onCloseClick = {
+                if (!isSavingLoan) {
+                    addLoanError = null
+                    isAddLoanOpen = false
+                }
+            },
+            onSaveClick = { draft ->
+                coroutineScope.launch {
+                    isSavingLoan = true
+                    addLoanError = null
+                    runCatching {
+                        onCreateLoan(draft)
+                    }.onSuccess {
+                        isSavingLoan = false
+                        isAddLoanOpen = false
+                        snackbarHostState.showSnackbar("Loan added successfully.")
+                    }.onFailure { error ->
+                        addLoanError = error.message ?: "Could not save this loan."
+                        isSavingLoan = false
+                    }
+                }
+            },
+        )
+        return
+    }
 
     Scaffold(
         modifier = modifier,
@@ -71,9 +107,8 @@ fun DashboardScreen(
             if (currentDestination == DashboardDestination.Portfolio) {
                 FloatingActionButton(
                     onClick = {
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar("Add loan form comes in the next Android step.")
-                        }
+                        addLoanError = null
+                        isAddLoanOpen = true
                     },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,

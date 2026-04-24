@@ -12,10 +12,15 @@ fun LocalDate.toLoanDateLabel(): String = format(dateFormatter)
 
 fun formatLoanAmount(amount: Double, currencyCode: String): String {
     return try {
-        NumberFormat.getCurrencyInstance(Locale.getDefault()).apply {
+        val formatted = NumberFormat.getCurrencyInstance(Locale.getDefault()).apply {
             currency = Currency.getInstance(currencyCode)
             maximumFractionDigits = 2
         }.format(amount).replace('\u00A0', ' ')
+        if (formatted.startsWith(currencyCode) && !formatted.startsWith("$currencyCode ")) {
+            "$currencyCode ${formatted.removePrefix(currencyCode).trim()}"
+        } else {
+            formatted
+        }
     } catch (_: IllegalArgumentException) {
         "$currencyCode ${"%.2f".format(Locale.US, amount)}"
     }
