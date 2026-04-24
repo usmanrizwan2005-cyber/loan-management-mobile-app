@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun AuthScreen(
+    isBusy: Boolean,
+    errorMessage: String?,
     onSignInClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -72,6 +74,7 @@ fun AuthScreen(
                         .fillMaxWidth()
                         .height(56.dp),
                     shape = RoundedCornerShape(999.dp),
+                    enabled = !isBusy,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.AccountCircle,
@@ -79,8 +82,15 @@ fun AuthScreen(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "Sign in with Google",
+                        text = if (isBusy) "Opening Google..." else "Sign in with Google",
                         style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }

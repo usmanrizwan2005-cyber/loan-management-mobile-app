@@ -60,6 +60,8 @@ private enum class LoanFilter(val label: String) {
 @Composable
 fun PortfolioScreen(
     loans: List<Loan>,
+    isLoading: Boolean,
+    syncErrorMessage: String?,
     modifier: Modifier = Modifier,
 ) {
     var searchTerm by rememberSaveable { mutableStateOf("") }
@@ -137,19 +139,26 @@ fun PortfolioScreen(
                     }
                     Text(
                         text = if (filteredLoans.isEmpty()) {
-                            "No loans match the current filters"
+                            if (isLoading) "Loading your loans..." else "No loans match the current filters"
                         } else {
                             "Showing ${filteredLoans.size} of ${loans.size} loans"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (!syncErrorMessage.isNullOrBlank()) {
+                        Text(
+                            text = syncErrorMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
 
             if (filteredLoans.isEmpty()) {
                 item {
-                    EmptyPortfolioState()
+                    EmptyPortfolioState(isLoading = isLoading)
                 }
             } else {
                 items(filteredLoans, key = { it.id }) { loan ->
@@ -161,7 +170,7 @@ fun PortfolioScreen(
 }
 
 @Composable
-private fun EmptyPortfolioState() {
+private fun EmptyPortfolioState(isLoading: Boolean) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -171,12 +180,12 @@ private fun EmptyPortfolioState() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "No loans found",
+                text = if (isLoading) "Loading loans" else "No loans found",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Try another search or filter.",
+                text = if (isLoading) "Waiting for Firestore to sync your portfolio." else "Try another search or filter.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

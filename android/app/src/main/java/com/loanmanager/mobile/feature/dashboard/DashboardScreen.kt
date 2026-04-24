@@ -28,8 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.loanmanager.mobile.core.model.Loan
 import com.loanmanager.mobile.feature.portfolio.PortfolioScreen
-import com.loanmanager.mobile.feature.portfolio.sampleLoans
 import kotlinx.coroutines.launch
 
 private enum class DashboardDestination(
@@ -44,6 +44,9 @@ private enum class DashboardDestination(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
+    loans: List<Loan>,
+    isLoadingLoans: Boolean,
+    loanSyncError: String?,
     onSignOutClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -112,6 +115,9 @@ fun DashboardScreen(
         DashboardContent(
             currentDestination = currentDestination,
             innerPadding = innerPadding,
+            loans = loans,
+            isLoadingLoans = isLoadingLoans,
+            loanSyncError = loanSyncError,
             onSignOutClick = onSignOutClick,
         )
     }
@@ -121,11 +127,16 @@ fun DashboardScreen(
 private fun DashboardContent(
     currentDestination: DashboardDestination,
     innerPadding: PaddingValues,
+    loans: List<Loan>,
+    isLoadingLoans: Boolean,
+    loanSyncError: String?,
     onSignOutClick: () -> Unit,
 ) {
     when (currentDestination) {
         DashboardDestination.Portfolio -> PortfolioScreen(
-            loans = sampleLoans,
+            loans = loans,
+            isLoading = isLoadingLoans,
+            syncErrorMessage = loanSyncError,
             modifier = Modifier.padding(innerPadding),
         )
 
